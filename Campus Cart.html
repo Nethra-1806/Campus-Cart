@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Campus Cart</title>
+<meta name="claude:search" content="A mini online store for student supplies. Add items to a cart, change quantities, see the total and preview checkout. A small e-commerce shopping cart demo.">
+<style>
+:root{color-scheme:light;--bg:#eef1fb;--card:#fff;--ink:#1b2150;--mute:#5a618c;--accent:#3b46c4;--on:#fff;--tile:#ffd84d;--line:#cfd5f0;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){color-scheme:dark;--bg:#121532;--card:#1c2047;--ink:#eef0ff;--mute:#aab0de;--accent:#98a2ff;--on:#121532;--tile:#4a4520;--line:#343a70}}
+:root[data-theme="dark"]{color-scheme:dark;--bg:#121532;--card:#1c2047;--ink:#eef0ff;--mute:#aab0de;--accent:#98a2ff;--on:#121532;--tile:#4a4520;--line:#343a70}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1050px;margin:auto;padding:24px 16px;display:grid;gap:24px;grid-template-columns:1fr 300px;align-items:start}
+header{grid-column:1/-1}
+h1{margin:0;font-size:2.4rem}
+h2,h3{margin:0}
+header p{margin:0;color:var(--mute)}
+#products{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}
+.item,aside{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+.item{display:flex;flex-direction:column;gap:6px}
+.pic{background:var(--tile);border-radius:10px;font-size:3.5rem;text-align:center;padding:16px}
+button{font:inherit;cursor:pointer;border:0;border-radius:8px;padding:8px 14px;background:var(--accent);color:var(--on);font-weight:600}
+button:disabled{opacity:.4;cursor:default}
+button:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+.item button{margin-top:auto}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.qty button{padding:2px 10px}
+.total{font-size:1.3rem;font-weight:700;display:flex;justify-content:space-between;margin:14px 0}
+dialog{width:min(420px,92vw);border:1px solid var(--line);border-radius:14px;background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+@media(max-width:720px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header><h1>Campus Cart</h1><p>Supplies for your next semester.</p></header>
+<section id="products" aria-label="Products"></section>
+<aside>
+<h2>Your cart (<span id="count">0</span>)</h2>
+<div id="cart"></div>
+<div class="total"><span>Total</span><span id="total">₹0</span></div>
+<button id="checkout">Preview checkout</button>
+</aside>
+</main>
+<dialog id="modal" aria-labelledby="mtitle">
+<h2 id="mtitle">Order preview</h2>
+<div id="summary"></div>
+<div class="total"><span>To pay</span><span id="pay"></span></div>
+<p id="msg" role="status"></p>
+<button id="place">Place demo order</button>
+<button id="close">Close</button>
+</dialog>
+<script>
+const products = [
+  {id:1, name:"Notebook set", price:180, icon:"📓"},
+  {id:2, name:"Gel pens", price:90, icon:"🖊️"},
+  {id:3, name:"Backpack", price:1199, icon:"🎒"},
+  {id:4, name:"Headphones", price:1499, icon:"🎧"},
+  {id:5, name:"Water bottle", price:349, icon:"🧴"},
+  {id:6, name:"Desk lamp", price:699, icon:"💡"}
+];
+const $ = id => document.getElementById(id);
+const money = n => "₹" + n.toLocaleString("en-IN");
+
+let cart = {}; // { productId: quantity }
+try { cart = JSON.parse(localStorage.getItem("cart")) || {}; } catch (e) {}
+
+$("products").innerHTML = products.map(p => `
+  <article class="item">
+    <div class="pic" aria-hidden="true">${p.icon}</div>
+    <h3>${p.name}</h3>
+    <div>${money(p.price)}</div>
+    <button data-id="${p.id}" data-change="1">Add to cart</button>
+  </article>`).join("");
+
+const inCart = () => products.filter(p => cart[p.id] > 0);
+
+function render() {
+  const items = inCart();
+  const count = items.reduce((sum, p) => sum + cart[p.id], 0);
+  const total = items.reduce((sum, p) => sum + p.price * cart[p.id], 0);
+
+  $("cart").innerHTML = items.map(p => `
+    <div class="row">
+      <span>${p.name}<br><small>${money(p.price * cart[p.id])}</small></span>
+      <span class="qty">
+        <button data-id="${p.id}" data-change="-1" aria-label="Remove one ${p.name}">−</button>
+        ${cart[p.id]}
+        <button data-id="${p.id}" data-change="1" aria-label="Add one ${p.name}">+</button>
+      </span>
+    </div>`).join("") || "<p>Your cart is empty. Add something from the list.</p>";
+
+  $("count").textContent = count;
+  $("total").textContent = money(total);
+  $("checkout").disabled = count === 0;
+  $("summary").innerHTML = items.map(p =>
+    `<div class="row"><span>${p.name} × ${cart[p.id]}</span><span>${money(p.price * cart[p.id])}</span></div>`).join("");
+  $("pay").textContent = money(total);
+  try { localStorage.setItem("cart", JSON.stringify(cart)); } catch (e) {}
+}
+
+// One listener handles every add and remove button
+document.addEventListener("click", e => {
+  const btn = e.target.closest("[data-change]");
+  if (!btn) return;
+  const id = btn.dataset.id;
+  cart[id] = Math.max(0, (cart[id] || 0) + Number(btn.dataset.change));
+  render();
+});
+
+$("checkout").onclick = () => {
+  $("msg").textContent = "";
+  $("place").disabled = false;
+  $("modal").showModal();
+};
+$("close").onclick = () => $("modal").close();
+$("place").onclick = () => {
+  cart = {};
+  render();
+  $("msg").textContent = "Demo order placed. No payment was taken.";
+  $("place").disabled = true;
+};
+
+render();
+</script>
+</body>
+</html>
